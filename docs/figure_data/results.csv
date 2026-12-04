@@ -1,0 +1,17 @@
+test,input,model,found,real,source
+test1,Vector PDF,Earlier model,80.9,85.4,README Results test 1 table (All vector PDFs); REPORT.md line 3-4
+test1,Vector PDF,"This counter, v3",99.2,95.0,README Results test 1 table (All vector PDFs); REPORT.md line 3-4
+test1,Clean image,Earlier model,73.3,88.0,README Results test 1 table; REPORT.md line 40
+test1,Clean image,"This counter, v3",81.3,96.8,README Results test 1 table; REPORT.md line 40
+test1,Fair scan,Earlier model,61.0,85.1,README Results test 1 table; REPORT.md line 41
+test1,Fair scan,"This counter, v3",71.6,96.9,README Results test 1 table; REPORT.md line 41
+test1,Bad scan,Earlier model,20.0,88.5,README Results test 1 table; REPORT.md line 42
+test1,Bad scan,"This counter, v3",30.4,96.3,README Results test 1 table; REPORT.md line 42
+test2,Vector PDF,"This counter, v3 (one read)",95.4,96.9,README Results test 2 first table (fresh/B); REPORT.md line 131
+test2,Vector PDF,v3.2 (two reads on images),95.2,96.9,README Results test 2 first table (fresh/B); REPORT.md line 131
+test2,Clean image,"This counter, v3 (one read)",89.9,95.6,README Results test 2 images table; FROZEN.md lines 44-47
+test2,Clean image,v3.2 (two reads on images),91.9,95.7,README Results test 2 images table; FROZEN.md lines 44-47
+test2,Fair scan,"This counter, v3 (one read)",86.7,96.4,README Results test 2 images table; FROZEN.md lines 44-47
+test2,Fair scan,v3.2 (two reads on images),90.4,96.5,README Results test 2 images table; FROZEN.md lines 44-47
+test2,Bad scan,"This counter, v3 (one read)",52.7,93.8,README Results test 2 images table; FROZEN.md lines 44-47
+test2,Bad scan,v3.2 (two reads on images),58.2,93.7,README Results test 2 images table; FROZEN.md lines 44-47

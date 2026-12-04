@@ -39,6 +39,11 @@ Three numbers are used throughout:
 A box matches a door when its centre is inside the door's box grown by 15%, or the door's centre is
 inside the box, or the two overlap with IoU of 0.3 or more.
 
+![Bar charts of found and real shares by kind of input, for test 1 and test 2](docs/results_by_input.png)
+<sub>Found and real share by kind of input, copied from the tables below. Grey is my earlier one-class
+model; blue is this counter's tested preset `v3`; orange is `v3.2`, which was chosen after its test 2 read
+and so is a description, not a test. The scans are made from the vector sheets by code, not scanned.</sub>
+
 ### Test 1: sheets from files the model never trained on (11 November 2026, preset `v3`)
 
 Settings were chosen on 19 separate sheets and frozen before this score. The test set was read
@@ -126,6 +131,12 @@ vector PDFs: 99.0% / 97.9% on the 32 sheets (11 clicks over 32 sheets), 99.0% / 
 the truth, not a measurement with people.
 
 ### Known false alarms and misses
+
+![Close crops of the kitchen equipment marked as doors on the PDF, and of a bad scan with three missed stall doors](docs/where_it_goes_wrong.png)
+<sub>The sheet at the top of this page. Left: the three wrong marks on the PDF, on a two-door refrigerator and two
+oven doors. Right: a bad scan made from the same PDF by `eval/build_image_tiers.py` and read with `v3`: three
+narrow toilet-stall doors are missed and the kitchen equipment is marked again. One sheet drawn at 1:100, from my
+own run (`scripts/make_figures.py`); it does not show the small-door losses of 1:200 sheets.</sub>
 
 - **Cupboard, locker and joinery doors.** They are drawn as small swing doors. In test 1, one
   school set of 3 sheets gave 45 false alarms from cupboards drawn as small double doors; without
@@ -246,6 +257,13 @@ A blue line joins the two leaves of a double door.</sub>
 
 ## How it works
 
+![Four panels: the sheet cut into tiles, the detector boxes with scores, door swings read from the PDF lines, and the numbered count](docs/how_it_works.png)
+<sub>One sheet through the steps below, on a crop of the toilets: tiles, detector boxes with their scores, door
+swings found in the PDF's own lines, and the final numbered boxes. On this sheet every swing already had a box,
+so the linework added no door; three of the stall doors have no swing found in the linework, and the model
+boxes them anyway. Drawn by
+`scripts/make_figures.py` from its own run of `v3` (data in `docs/figure_data/`).</sub>
+
 | Step | File | What happens |
 |---|---|---|
 | Render | `count_doors.py` | A PDF page is rendered at up to 300 dpi, long side capped at 9,000 px. An image under 1,536 px on its long side is upscaled. |
@@ -308,6 +326,8 @@ python eval/score_v32.py work                          # v3 against v3.2, and th
 | `pipeline.py` | Counting rules and the three presets. |
 | `review_app/` | The review page (FastAPI, one HTML file). |
 | `eval/` | Sheet preparation, batch counting and scoring. |
+| `scripts/make_figures.py` | Draws the three pictures in `docs/`. `--read` runs `v3` on the first example sheet (and on a bad scan made from it) and saves what it saw to `docs/figure_data/`; without `--read` it only draws. |
+| `docs/` | Those pictures, the data they are drawn from, and the corrected answer key of that one sheet. |
 | `weights/doors_v3s.pt` | The model. |
 | `examples/` | Two public sheets as PDF, as a clean render and as a marked render, and one swing picture. |
 
