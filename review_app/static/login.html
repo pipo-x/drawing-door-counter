@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Door counter</title>
+<style>
+  :root { --ink:#1b2430; --mid:#5a6675; --line:#d5dbe3; --bg:#f5f6f8; --accent:#1f5fd6; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:420px; margin:14vh auto 0; padding:0 16px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  p { color:var(--mid); margin:0 0 18px; }
+  input, button { font:inherit; padding:10px 12px; border-radius:6px; border:1px solid var(--line); width:100%; box-sizing:border-box; }
+  button { margin-top:10px; background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+</style>
+<main>
+  <h1>Door counter</h1>
+  <p>Enter the passcode this server was started with.</p>
+  <form method="post" action="/login">
+    <input type="password" name="passcode" placeholder="Passcode" autofocus required>
+    <button>Open</button>
+  </form>
+</main>
+</html>

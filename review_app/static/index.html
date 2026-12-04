@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Door counter</title>
+<style>
+  :root { --ink:#1b2430; --mid:#5a6675; --line:#d5dbe3; --bg:#f5f6f8; --card:#fff; --accent:#1f5fd6; --ok:#0a7d2c; --warn:#9a5b00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1200px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:0 0 8px; }
+  .sub { color:var(--mid); margin:0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  input[type=file] { flex:1 1 260px; min-width:0; }
+  input, button, textarea, select { font:inherit; }
+  input[type=number], input[type=text], textarea { padding:8px 10px; border:1px solid var(--line); border-radius:6px; }
+  input[type=number] { width:90px; }
+  button { padding:9px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--ink); border-color:var(--line); }
+  button.small { padding:4px 10px; font-size:14px; }
+  button.on { background:#e8f0ff; border-color:var(--accent); color:var(--accent); }
+  button[disabled] { opacity:.5; cursor:default; }
+  progress { width:100%; height:14px; }
+  .big { font-size:34px; font-weight:650; line-height:1.1; }
+  .keys span.k { display:inline-block; padding:1px 8px; border-radius:4px; color:#fff; font-size:14px; margin:0 4px 4px 0; }
+  ul { margin:6px 0 0; padding-left:20px; color:var(--mid); }
+  li { margin:3px 0; }
+  .note { color:var(--warn); margin:4px 0; }
+  textarea { width:100%; min-height:70px; }
+  .hide { display:none; }
+  small { color:var(--mid); }
+  #view { position:relative; height:72vh; min-height:360px; border:1px solid var(--line); border-radius:6px; overflow:hidden; background:#8a8f96; touch-action:none; }
+  #cv { position:absolute; left:0; top:0; width:100%; height:100%; cursor:pointer; }
+  #tools { position:absolute; left:8px; top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  #tools button { box-shadow:0 1px 4px #0004; }
+  #groups { margin:8px 0 12px; }
+  #groups .g { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:4px 0; border-top:1px solid var(--line); }
+  #groups .g:first-child { border-top:0; }
+  #groups .g span { flex:1 1 300px; min-width:0; }
+</style>
+<main>
+  <h1>Door counter</h1>
+  <p class="sub">Upload a floor plan. It boxes the hinged doors and counts them, one per opening. You can then fix its mistakes with a click.</p>
+
+  <div class="card">
+    <h2>1. Choose a drawing</h2>
+    <div class="row">
+      <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+      <label>PDF page <input id="page" type="number" min="1" value="1"></label>
+      <button id="go">Count doors</button>
+    </div>
+    <ul>
+      <li>One sheet at a time: a PDF page, or a PNG / JPEG. Up to 60 MB.</li>
+      <li>It runs on the CPU (an image or scan is read twice): a full-size sheet can take a minute or more. Keep this tab open.</li>
+      <li>Your file and its result are held in memory and dropped 20 minutes after the upload at the latest. Nothing is saved to disk and file names are not logged.</li>
+    </ul>
+  </div>
+
+  <div id="work" class="card hide">
+    <h2 id="stage">Waiting</h2>
+    <progress id="bar" max="1" value="0"></progress>
+    <small id="eta"></small>
+  </div>
+
+  <div id="res" class="card hide">
+    <h2>2. Result: check it and fix it</h2>
+    <div class="big"><span id="count"></span> doors</div>
+    <p id="split" class="sub"></p>
+    <p class="keys"><span class="k" style="background:#005aff">blue</span>found by the model
+      <span class="k" style="background:#00aa00;margin-left:10px">green</span>added from the swing drawn in the file
+      <span class="k" style="background:#b000d0;margin-left:10px">purple</span>added by you
+      <span class="k" style="background:#d97706;margin-left:10px">amber</span>counted, but doubtful
+      <span class="k" style="background:#8a8f96;margin-left:10px">grey, dashed</span>seen but not counted
+      <span class="k" style="background:#ff8c00;margin-left:10px">orange</span>a door with no swing (sliding, roller, lift): shown, never counted</p>
+    <div id="notes"></div>
+    <p style="margin:8px 0 4px"><b>Click a box</b> to count it or stop counting it. To add a door it missed, press <b>Add a missed door</b> and click the spot (or shift-click). Drag to move, scroll or use the buttons to zoom.</p>
+    <div id="groups"></div>
+    <div id="view">
+      <canvas id="cv"></canvas>
+      <div id="tools">
+        <button class="ghost small" id="zin" title="Zoom in">+</button>
+        <button class="ghost small" id="zout" title="Zoom out">&minus;</button>
+        <button class="ghost small" id="zfit">Fit</button>
+        <button class="ghost small" id="add">Add a missed door</button>
+        <button class="ghost small" id="undo">Undo my changes</button>
+      </div>
+    </div>
+    <p><small id="tally"></small></p>
+  </div>
+
+  <div class="card">
+    <h2>What to expect</h2>
+    <ul id="expect">
+      <li><b>Best:</b> PDFs exported from CAD or Revit. On 25 sheets from 12 projects it had never seen, in two halves, it found 97.6% and 95.2% of the doors, and 96.2% and 96.9% of its boxes were real doors (one reviewer; these settings were chosen with those sheets in view, so expect less).</li>
+      <li><b>Weaker:</b> images and scans, above all when doors are small. Below about 45 pixels per door it misses many.</li>
+      <li><b>Not counted on purpose:</b> sliding, roller and lift doors, and boxes far smaller than the sheet's doors (the little key plan). These stay on the sheet in grey: one click counts them.</li>
+      <li><b>Counted, but flagged in amber on CAD files:</b> boxes with no swing drawn under them, and swings under 0.56 m (cupboards, lockers). One button stops counting a whole group.</li>
+      <li>Trained on public floor plans, including non-commercial datasets (CubiCasa5K, FloorPlanCAD). Research use only.</li>
+    </ul>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let last = null, t0 = 0, timer = null;
+function show(id, on) { $(id).classList.toggle("hide", !on); }
+$("go").onclick = async () => {
+  const f = $("file").files[0];
+  if (!f) { alert("Choose a PDF or image first."); return; }
+  if (f.size > 60 * 1024 * 1024) { alert("That file is over 60 MB."); return; }
+  $("go").disabled = true; show("res", false); show("work", true);
+  $("stage").textContent = "Uploading"; $("bar").removeAttribute("value"); $("eta").textContent = "";
+  const fd = new FormData(); fd.append("file", f); fd.append("page", $("page").value || "1");
+  let r;
+  try { r = await fetch("/api/jobs", { method: "POST", body: fd }); }
+  catch (e) { fail("Upload failed. Check your connection and try again."); return; }
+  if (r.status === 401) { location.reload(); return; }
+  if (!r.ok) { fail((await r.json().catch(() => ({}))).detail || "The upload was refused."); return; }
+  const j = await r.json(); t0 = Date.now(); poll(j.id);
+};
+function fail(msg) { $("stage").textContent = msg; $("bar").value = 0; $("go").disabled = false; }
+async function poll(id) {
+  let s;
+  try { s = await (await fetch("/api/jobs/" + id)).json(); } catch (e) { timer = setTimeout(() => poll(id), 4000); return; }
+  if (s.status === "queued") { $("stage").textContent = s.ahead ? "Waiting: " + s.ahead + " sheet(s) ahead of yours" : "Starting"; }
+  else if (s.status === "running") {
+    $("stage").textContent = "Working: " + (s.stage || "");
+    $("bar").value = s.progress || 0;
+    const el = (Date.now() - t0) / 1000;
+    if (s.progress > 0.05) $("eta").textContent = "About " + Math.max(1, Math.round(el / s.progress * (1 - s.progress) / 60)) + " min left";
+  } else if (s.status === "done") { done(id, s); return; }
+  else { fail(s.error ? "It failed: " + s.error : (s.detail || "It failed.")); return; }
+  timer = setTimeout(() => poll(id), 2500);
+}
+
+// ---- the sheet with its boxes: everything below stays in this browser
+const WHY = {
+  "much smaller than this sheet's doors": ["much smaller than this sheet's doors", "often the little key plan in a corner"],
+  "small swing": ["their swing is under 0.56 m", "cupboards and lockers, or narrow cubicle doors"],
+  "no swing in the linework under it": ["no swing is drawn under them", "look-alikes, or doors drawn without a swing"],
+  "dashed swing": ["a dashed swing with no box", "a door to be removed, or one on another level"],
+  "low score": ["the model was not sure", "mostly not doors"],
+};
+const cv = $("cv"), g = cv.getContext("2d"), img = new Image();
+let C = [], other = [], k = 1, ox = 0, oy = 0, vw = 1, vh = 1, addMode = false, showLow = false, groupClicks = 0, dpr = 1;
+function size() { dpr = window.devicePixelRatio || 1; cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; draw(); }
+function fit() { k = Math.min(cv.clientWidth / vw, cv.clientHeight / vh); ox = (cv.clientWidth - vw * k) / 2; oy = (cv.clientHeight - vh * k) / 2; draw(); }
+function visible(c) { return c.on || c.mine || c.touched || c.why !== "low score" || showLow; }
+function draw() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#8a8f96"; g.fillRect(0, 0, cv.clientWidth, cv.clientHeight);
+  if (!img.complete || !img.naturalWidth) return;
+  g.setTransform(k * dpr, 0, 0, k * dpr, ox * dpr, oy * dpr); g.drawImage(img, 0, 0, vw, vh);
+  const lw = Math.max(1.5, 2.5 / k);
+  g.setLineDash([]); g.lineWidth = lw; g.strokeStyle = "#ff8c00";
+  other.forEach(b => g.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]));
+  C.forEach(c => {
+    if (!visible(c)) return;
+    const b = c.b;
+    if (c.on) { g.setLineDash([]); g.lineWidth = lw; g.strokeStyle = c.mine ? "#b000d0" : (c.flag ? "#d97706" : (c.from === "model" ? "#005aff" : "#00aa00")); }
+    else { g.setLineDash([6 / k, 5 / k]); g.lineWidth = lw * 0.8; g.strokeStyle = "#6b7280"; }
+    g.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+  });
+  g.setLineDash([]);
+}
+function tally() {
+  const n = C.filter(c => c.on).length;
+  $("count").textContent = n;
+  const off = C.filter(c => !c.mine && c.on0 && !c.on).length, on = C.filter(c => !c.mine && !c.on0 && c.on).length, mine = C.filter(c => c.mine).length;
+  $("tally").textContent = (off || on || mine) ? "Your changes: " + off + " switched off, " + on + " switched on, " + mine + " added. The tool's own count was " + last.count + "." : "No changes yet: this is the tool's own count.";
+  return { final_count: n, switched_off: off, switched_on: on, added: mine, groups_switched: groupClicks };
+}
+function groups() {
+  const box = $("groups"); box.innerHTML = "";
+  Object.keys(WHY).forEach(why => {
+    const m = C.filter(c => !c.mine && (c.flag === why || (c.why === why && !c.on0)));
+    if (!m.length) return;
+    const doubtful = m[0].on0, nOn = m.filter(c => c.on).length, d = document.createElement("div"); d.className = "g";
+    const s = document.createElement("span");
+    s.innerHTML = "<b>" + m.length + "</b> " + (doubtful ? "counted, but doubtful: " : "not counted: ") + WHY[why][0] +
+      " <small>(" + WHY[why][1] + (nOn !== (doubtful ? m.length : 0) ? "; " + nOn + " counted now" : "") + ")</small>";
+    d.appendChild(s);
+    const turnOn = nOn === 0 || (!doubtful && nOn < m.length);
+    const b = document.createElement("button"); b.className = "ghost small";
+    b.textContent = turnOn ? "Count all " + m.length : "Stop counting them";
+    b.onclick = () => { m.forEach(c => { c.on = turnOn; c.touched = true; }); groupClicks++; refresh(); };
+    d.appendChild(b);
+    if (why === "low score") {
+      const v = document.createElement("button"); v.className = "ghost small" + (showLow ? " on" : "");
+      v.textContent = showLow ? "Hide them" : "Show them on the sheet";
+      v.onclick = () => { showLow = !showLow; refresh(); };
+      d.appendChild(v);
+    }
+    box.appendChild(d);
+  });
+}
+function refresh() { tally(); groups(); draw(); }
+function done(id, s) {
+  const r = s.result; last = r;
+  show("work", false); show("res", true); $("go").disabled = false;
+  C = r.cands.map(c => ({ b: c.b, on: c.on, on0: c.on, why: c.why, flag: c.flag || "", from: c.from, s: c.s }));
+  other = r.other || []; vw = r.view_w; vh = r.view_h; showLow = false; groupClicks = 0; addMode = false; $("add").classList.remove("on");
+  $("split").textContent = r.from_model + " found by the model, " + r.from_geometry + " added from the linework; " +
+    r.no_swing + " no-swing door box(es), never counted. Read in " + Math.round(s.seconds / 60 * 10) / 10 + " min.";
+  $("notes").innerHTML = "";
+  r.notes.forEach(n => { const p = document.createElement("p"); p.className = "note"; p.textContent = n; $("notes").appendChild(p); });
+  img.onload = () => { size(); fit(); };
+  img.src = "/api/jobs/" + id + "/image";
+  refresh();
+  $("res").scrollIntoView({ behavior: "smooth" });
+}
+function at(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k]; }
+function zoom(f, cx, cy) { cx = cx === undefined ? cv.clientWidth / 2 : cx; cy = cy === undefined ? cv.clientHeight / 2 : cy; ox = cx - (cx - ox) * f; oy = cy - (cy - oy) * f; k *= f; draw(); }
+cv.addEventListener("wheel", e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+let drag = null, moved = 0;
+cv.addEventListener("pointerdown", e => { drag = [e.clientX - ox, e.clientY - oy, e.clientX, e.clientY]; moved = 0; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => { if (!drag) return; moved = Math.max(moved, Math.abs(e.clientX - drag[2]) + Math.abs(e.clientY - drag[3])); if (moved > 5) { ox = e.clientX - drag[0]; oy = e.clientY - drag[1]; draw(); } });
+cv.addEventListener("pointerup", e => {
+  const wasDrag = moved > 5; drag = null;
+  if (wasDrag || !last) return;
+  const [x, y] = at(e);
+  if (x < 0 || y < 0 || x > vw || y > vh) return;
+  let best = -1, ba = 1e18;
+  C.forEach((c, i) => { const b = c.b; if (visible(c) && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) { const a = (b[2] - b[0]) * (b[3] - b[1]); if (a < ba) { ba = a; best = i; } } });
+  if ((addMode || e.shiftKey) && best < 0) {
+    const sides = C.filter(c => c.on && !c.mine).map(c => Math.max(c.b[2] - c.b[0], c.b[3] - c.b[1])).sort((a, b) => a - b);
+    const h = (sides.length ? sides[sides.length >> 1] : 60) / 2;
+    C.push({ b: [x - h, y - h, x + h, y + h], on: true, on0: false, why: "", from: "you", mine: true });
+  } else if (best >= 0) {
+    if (C[best].mine) C.splice(best, 1); else { C[best].on = !C[best].on; C[best].touched = true; }
+  }
+  refresh();
+});
+$("zin").onclick = () => zoom(1.4); $("zout").onclick = () => zoom(1 / 1.4); $("zfit").onclick = fit;
+$("add").onclick = () => { addMode = !addMode; $("add").classList.toggle("on", addMode); cv.style.cursor = addMode ? "crosshair" : "pointer"; };
+$("undo").onclick = () => { C = C.filter(c => !c.mine); C.forEach(c => { c.on = c.on0; c.touched = false; }); groupClicks = 0; refresh(); };
+window.addEventListener("resize", () => { if (last) size(); });
+</script>
+</html>
